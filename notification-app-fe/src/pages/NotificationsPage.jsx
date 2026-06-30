@@ -75,8 +75,8 @@ export function NotificationsPage() {
         <Box display="flex" justifyContent="center" mt={4}>
           <Pagination
             count={totalPages}
-            page={page - 1}
-            onChange={(_, newPage) => handlePageChange(_, newPage + 1)}
+            page={page}
+            onChange={handlePageChange}
             color="primary"
             shape="rounded"
           />

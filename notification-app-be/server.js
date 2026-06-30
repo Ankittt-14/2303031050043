@@ -1,9 +1,15 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { logEvent } from "./logger.js";
 
+
 const app = express();
 const port = process.env.PORT || 5000;
+
+const EVAL_BASE_URL =
+  process.env.EVAL_BASE_URL || "http://4.224.186.213/evaluation-service";
+const EVAL_ACCESS_TOKEN = process.env.EVAL_ACCESS_TOKEN;
 
 app.use(cors());
 app.use(express.json());
@@ -13,10 +19,22 @@ app.use((req, res, next) => {
   next();
 });
 
+// ─── Health Check ────────────────────────────────────────────────────────────
+
 app.get("/api/health", (req, res) => {
   logEvent("backend", "info", "controller", "Health check passed");
   res.json({ status: "ok" });
 });
+
+// ─── Frontend Log Relay ───────────────────────────────────────────────────────
+
+app.post("/api/log", async (req, res) => {
+  const { stack, level, package: pkg, message } = req.body;
+  await logEvent(stack || "frontend", level || "info", pkg || "utils", message || "");
+  res.json({ ok: true });
+});
+
+// ─── Static Mock Notifications ────────────────────────────────────────────────
 
 app.get("/api/notifications", (req, res) => {
   const filter = (req.query.filter || "All").toString();
@@ -66,6 +84,42 @@ app.get("/api/notifications", (req, res) => {
   });
 });
 
+// ─── Real Affordmed API Proxy ─────────────────────────────────────────────────
+
+app.get("/api/notifications-real", async (req, res) => {
+  const { limit = "10", page = "1", notification_type } = req.query;
+
+  const params = new URLSearchParams({ limit, page });
+  if (notification_type && notification_type !== "All") {
+    params.set("notification_type", notification_type);
+  }
+
+  const url = `${EVAL_BASE_URL}/notifications?${params.toString()}`;
+
+  const headers = { "Content-Type": "application/json" };
+  if (EVAL_ACCESS_TOKEN) {
+    headers["Authorization"] = `Bearer ${EVAL_ACCESS_TOKEN}`;
+  }
+
+  try {
+    logEvent("backend", "info", "service", `Proxying to: ${url}`);
+    const upstream = await fetch(url, { headers });
+    const data = await upstream.json();
+    logEvent(
+      "backend",
+      "info",
+      "controller",
+      `Proxy returned ${Array.isArray(data.notifications) ? data.notifications.length : 0} notifications`
+    );
+    res.status(upstream.status).json(data);
+  } catch (err) {
+    logEvent("backend", "error", "service", `Proxy error: ${err.message}`);
+    res.status(502).json({ error: "Failed to reach upstream API", details: err.message });
+  }
+});
+
+// ─── Error Handler ────────────────────────────────────────────────────────────
+
 app.use((err, req, res, next) => {
   logEvent("backend", "error", "middleware", err.message || "Unexpected server error");
   res.status(500).json({ error: "Internal server error" });
@@ -74,3 +128,4 @@ app.use((err, req, res, next) => {
 app.listen(port, () => {
   console.log(`Backend listening on http://localhost:${port}`);
 });
+
