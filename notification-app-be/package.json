@@ -1,0 +1,15 @@
+{
+  "name": "notification-app-be",
+  "version": "1.0.0",
+  "description": "Backend for the Affordmed campus evaluation full-stack track",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.2",
+    "express": "^4.21.2"
+  }
+}
