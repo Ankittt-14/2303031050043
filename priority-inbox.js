@@ -62,20 +62,34 @@ async function fetchAllNotifications() {
   const headers = { "Content-Type": "application/json" };
   if (TOKEN) headers["Authorization"] = `Bearer ${TOKEN}`;
 
-  const params = new URLSearchParams({ limit: "100", page: "1" });
-  if (FILTER_TYPE) params.set("notification_type", FILTER_TYPE);
+  let allNotifications = [];
+  const limit = 10;
+  const pagesNeeded = Math.ceil(TOP_N / limit);
 
-  const url = `${BASE_URL}/notifications?${params.toString()}`;
+  for (let p = 1; p <= pagesNeeded; p++) {
+    const params = new URLSearchParams({ limit: String(limit), page: String(p) });
+    if (FILTER_TYPE) params.set("notification_type", FILTER_TYPE);
 
-  const res = await fetch(url, { headers });
-  if (!res.ok) {
-    const msg = `Failed to fetch notifications: ${res.status} ${res.statusText}`;
-    await logEvent("backend", "error", "service", msg);
-    throw new Error(msg);
+    const url = `${BASE_URL}/notifications?${params.toString()}`;
+
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      const msg = `Failed to fetch notifications on page ${p}: ${res.status} ${res.statusText}`;
+      await logEvent("backend", "error", "service", msg);
+      throw new Error(msg);
+    }
+
+    const data = await res.json();
+    const pageItems = data.notifications || [];
+    allNotifications = allNotifications.concat(pageItems);
+
+    // If page returned fewer than limit items, we've reached the end
+    if (pageItems.length < limit) {
+      break;
+    }
   }
 
-  const data = await res.json();
-  return data.notifications || [];
+  return allNotifications;
 }
 
 // ─── Priority Scoring ───────────────────────────────────────────────────────

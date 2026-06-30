@@ -22,12 +22,22 @@ export function usePriorityInbox(topN = 10, filterType = "All") {
       try {
         setLoading(true);
         await logEvent("frontend", "info", "handler", `Priority inbox: fetching topN=${topN} type=${filterType}`);
-        const data = await fetchRealNotifications({
-          notification_type: filterType,
-          limit: 100,
-          page: 1,
-        });
-        const raw = data.notifications ?? [];
+        let raw = [];
+        const limit = 10;
+        const pagesNeeded = Math.ceil(topN / limit);
+
+        for (let p = 1; p <= pagesNeeded; p++) {
+          const data = await fetchRealNotifications({
+            notification_type: filterType,
+            limit: limit,
+            page: p,
+          });
+          const pageItems = data.notifications ?? [];
+          raw = raw.concat(pageItems);
+          if (pageItems.length < limit) {
+            break;
+          }
+        }
 
         const timestamps = raw.map((n) => new Date(n.Timestamp).getTime()).filter(Boolean);
         const minTs = Math.min(...timestamps);
